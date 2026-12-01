@@ -3,7 +3,7 @@ import Hls from "hls.js";
 import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize,
   SkipForward, SkipBack, RotateCcw, RotateCw, Settings, Captions,
-  X, Check, Sparkles, ChevronRight, ListVideo, CheckCircle2, Clock, Info
+  X, Check, Sparkles, ChevronRight, ChevronsLeft, ChevronsRight, ListVideo, CheckCircle2, Clock, Info
 } from "lucide-react";
 import { AnimeItem, Episode, StreamData, SubtitleTrack, WatchHistoryItem } from "../types";
 import { TranslationSchema } from "../i18n";
@@ -207,6 +207,14 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [buffered, setBuffered] = useState(0);
+
+  // YouTube-style action flashes: center play/pause icon, side seek ± pill.
+  const [centerFlash, setCenterFlash] = useState<{ kind: "play" | "pause"; key: number } | null>(null);
+  const [seekFlash, setSeekFlash] = useState<{ dir: -1 | 1; amount: number; key: number } | null>(null);
+  const flashKeyRef = useRef(0);
+  const centerFlashTimeoutRef = useRef<number | null>(null);
+  const seekFlashTimeoutRef = useRef<number | null>(null);
 
   // HUD & controls
   const [showControls, setShowControls] = useState(true);
@@ -459,9 +467,23 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
     const video = videoRef.current;
     if (!video) return;
 
+    // Buffered end of the range containing the playhead, else 0.
+    const updateBuffered = () => {
+      const t = video.currentTime;
+      let end = 0;
+      for (let i = 0; i < video.buffered.length; i++) {
+        if (video.buffered.start(i) <= t && t <= video.buffered.end(i)) {
+          end = video.buffered.end(i);
+          break;
+        }
+      }
+      setBuffered(end);
+    };
+
     const onTimeUpdate = () => {
       setCurrentTime(video.currentTime);
       setDuration(video.duration || 0);
+      updateBuffered();
 
       // Auto skip intro if enabled
       if (autoSkipIntro && streamData?.intro?.start && streamData?.intro?.end) {
@@ -477,6 +499,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
     video.addEventListener("timeupdate", onTimeUpdate);
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
+    video.addEventListener("progress", updateBuffered);
 
     // Save progress interval
     const interval = setInterval(() => {
@@ -497,6 +520,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       video.removeEventListener("timeupdate", onTimeUpdate);
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
+      video.removeEventListener("progress", updateBuffered);
       clearInterval(interval);
     };
   }, [anime, episodeNumber, streamData, autoSkipIntro]);
@@ -573,6 +597,12 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   // Never leave a pending timer behind when the player unmounts.
   useEffect(() => clearControlsTimer, [clearControlsTimer]);
 
+  // Clear pending flash timers when the player unmounts.
+  useEffect(() => () => {
+    if (centerFlashTimeoutRef.current !== null) window.clearTimeout(centerFlashTimeoutRef.current);
+    if (seekFlashTimeoutRef.current !== null) window.clearTimeout(seekFlashTimeoutRef.current);
+  }, []);
+
   const handleMouseMove = () => {
     setShowControls(true);
     armControlsTimer();
@@ -586,11 +616,20 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) {
+    const willPlay = video.paused;
+    if (willPlay) {
       video.play();
     } else {
       video.pause();
     }
+    // Flash the icon of the NEW state, like YouTube.
+    flashKeyRef.current += 1;
+    setCenterFlash({ kind: willPlay ? "play" : "pause", key: flashKeyRef.current });
+    if (centerFlashTimeoutRef.current !== null) window.clearTimeout(centerFlashTimeoutRef.current);
+    centerFlashTimeoutRef.current = window.setTimeout(() => {
+      centerFlashTimeoutRef.current = null;
+      setCenterFlash(null);
+    }, 600);
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -667,6 +706,30 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
     setCurrentTime(time);
   };
 
+  // Seek by delta seconds; repeated presses in the same direction accumulate
+  // the shown amount and restart the fade-out timer.
+  const seekBy = useCallback((delta: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const time = Math.min(video.duration || Infinity, Math.max(0, video.currentTime + delta));
+    video.currentTime = time;
+    setCurrentTime(time);
+    const dir: -1 | 1 = delta < 0 ? -1 : 1;
+    flashKeyRef.current += 1;
+    const key = flashKeyRef.current;
+    const accumulating = seekFlashTimeoutRef.current !== null;
+    setSeekFlash((prev) => ({
+      dir,
+      amount: accumulating && prev && prev.dir === dir ? prev.amount + Math.abs(delta) : Math.abs(delta),
+      key,
+    }));
+    if (seekFlashTimeoutRef.current !== null) window.clearTimeout(seekFlashTimeoutRef.current);
+    seekFlashTimeoutRef.current = window.setTimeout(() => {
+      seekFlashTimeoutRef.current = null;
+      setSeekFlash(null);
+    }, 600);
+  }, []);
+
   // Keyboard Shortcuts Listener (Space, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, M, F, N, P)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -684,14 +747,12 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
           break;
         case "ArrowLeft":
           e.preventDefault();
-          video.currentTime = Math.max(0, video.currentTime - 5);
-          setCurrentTime(video.currentTime);
+          seekBy(-5);
           setShowControls(true);
           break;
         case "ArrowRight":
           e.preventDefault();
-          video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5);
-          setCurrentTime(video.currentTime);
+          seekBy(5);
           setShowControls(true);
           break;
         case "ArrowUp": {
@@ -749,7 +810,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay, toggleMute, toggleFullscreen, nextEpisode, prevEpisode, onSelectEpisode]);
+  }, [togglePlay, toggleMute, toggleFullscreen, nextEpisode, prevEpisode, onSelectEpisode, seekBy]);
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -788,6 +849,11 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       ? currentActiveCue.enText ?? currentActiveCue.text
       : currentActiveCue.text;
 
+  // Track fills: played (accent), buffered-but-unplayed, rest. B >= P, both clamped.
+  const playedPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const bufferedPct = duration > 0 ? Math.min(100, Math.max(playedPct, (buffered / duration) * 100)) : 0;
+  const volumePct = muted ? 0 : Math.round(volume * 100);
+
   return (
     <div
       ref={containerRef}
@@ -813,6 +879,48 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
         playsInline
         className="media-player-video relative z-10 w-full h-full object-contain cursor-pointer"
       />
+
+      {/* Center play/pause flash (icon of the new state) */}
+      {centerFlash && (
+        <div
+          key={centerFlash.key}
+          className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
+          aria-hidden="true"
+        >
+          <div className="media-center-flash-circle">
+            {centerFlash.kind === "play" ? (
+              <Play className="w-8 h-8 fill-white text-white ml-1" />
+            ) : (
+              <Pause className="w-8 h-8 fill-white text-white" />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Side seek ± flash; repeated presses accumulate the amount */}
+      {seekFlash && (
+        <div
+          key={seekFlash.key}
+          className={`absolute top-1/2 -translate-y-1/2 z-20 pointer-events-none ${
+            seekFlash.dir === -1 ? "media-seek-flash-left" : "media-seek-flash-right"
+          }`}
+          aria-hidden="true"
+        >
+          <div className="media-seek-flash-pill">
+            {seekFlash.dir === -1 ? (
+              <>
+                <ChevronsLeft className="w-5 h-5" />
+                <span>-{seekFlash.amount}</span>
+              </>
+            ) : (
+              <>
+                <span>+{seekFlash.amount}</span>
+                <ChevronsRight className="w-5 h-5" />
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Custom High-Fidelity Subtitle Overlay */}
       {selectedSub !== "off" && (showDualSubtitle || activeSubtitleText) && (
@@ -1010,6 +1118,9 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
               aria-label="Seek in episode"
               aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
               className="media-range media-seek-range w-full h-1.5 rounded-lg appearance-none cursor-pointer"
+              style={{
+                background: `linear-gradient(to right, #e86545 0 ${playedPct}%, rgba(244,239,233,.45) ${playedPct}% ${bufferedPct}%, rgba(244,239,233,.24) ${bufferedPct}% 100%)`,
+              }}
             />
           </div>
           <span className="media-timecode media-timecode-muted text-xs font-mono min-w-[45px]">
@@ -1034,11 +1145,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
 
             {/* Rewind 10s */}
             <button
-              onClick={() => {
-                if (videoRef.current) {
-                  videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10);
-                }
-              }}
+              onClick={() => seekBy(-10)}
               title="Rewind 10s [Left Arrow]"
               aria-label="Rewind 10 seconds"
               className="media-control-button media-seek-button hidden sm:flex items-center justify-center"
@@ -1058,11 +1165,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
 
             {/* Forward 10s */}
             <button
-              onClick={() => {
-                if (videoRef.current) {
-                  videoRef.current.currentTime = Math.min(videoRef.current.duration || Infinity, videoRef.current.currentTime + 10);
-                }
-              }}
+              onClick={() => seekBy(10)}
               title="Fast Forward 10s [Right Arrow]"
               aria-label="Forward 10 seconds"
               className="media-control-button media-seek-button hidden sm:flex items-center justify-center"
@@ -1101,6 +1204,9 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
                 aria-label="Volume"
                 aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)} percent`}
                 className="media-range media-volume-range w-16 h-1 rounded-lg appearance-none cursor-pointer"
+                style={{
+                  background: `linear-gradient(to right, #e86545 0 ${volumePct}%, rgba(244,239,233,.24) ${volumePct}% 100%)`,
+                }}
               />
             </div>
           </div>

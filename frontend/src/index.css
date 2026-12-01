@@ -1173,6 +1173,67 @@ textarea::placeholder {
   height: 3px;
 }
 
+/* YouTube-style action flashes: center play/pause icon, side seek ± pill. */
+.media-center-flash-circle {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  color: #fff3ec;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 50%;
+  animation: media-flash-out 600ms ease-out forwards;
+}
+
+.media-seek-flash-left {
+  left: 10%;
+}
+
+.media-seek-flash-right {
+  right: 10%;
+}
+
+.media-seek-flash-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  color: #fff3ec;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  animation: media-flash-fade 600ms ease-out forwards;
+}
+
+@keyframes media-flash-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes media-flash-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-center-flash-circle,
+  .media-seek-flash-pill {
+    animation-name: media-flash-fade;
+  }
+}
+
 .media-episodes-toggle {
   display: inline-flex;
   min-height: 40px;
