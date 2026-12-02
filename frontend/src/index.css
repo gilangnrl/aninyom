@@ -1246,6 +1246,46 @@ textarea::placeholder {
   }
 }
 
+/* Touch devices (YouTube-style): a centre play/pause appears with the controls; it replaces
+   the click flash, and double-tap zoom is disabled so double taps reach the seek handler. */
+.media-center-toggle {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .media-player {
+    touch-action: manipulation;
+  }
+
+  .media-center-flash-circle {
+    display: none;
+  }
+
+  .media-center-toggle {
+    position: absolute;
+    z-index: 30;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    width: 68px;
+    height: 68px;
+    place-items: center;
+    color: #fff3ec;
+    background: rgb(0 0 0 / 50%);
+    border: 0;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: opacity 200ms ease;
+  }
+
+  .media-center-toggle.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .media-episodes-toggle {
   display: inline-flex;
   min-height: 40px;

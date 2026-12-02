@@ -223,6 +223,9 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   const flashKeyRef = useRef(0);
   const centerFlashTimeoutRef = useRef<number | null>(null);
   const seekFlashTimeoutRef = useRef<number | null>(null);
+  const singleTapTimeoutRef = useRef<number | null>(null);
+  const lastTapRef = useRef<{ at: number; side: -1 | 0 | 1 } | null>(null);
+  const lastPointerTypeRef = useRef("mouse");
 
   // HUD & controls
   const [showControls, setShowControls] = useState(true);
@@ -649,11 +652,20 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   useEffect(() => () => {
     if (centerFlashTimeoutRef.current !== null) window.clearTimeout(centerFlashTimeoutRef.current);
     if (seekFlashTimeoutRef.current !== null) window.clearTimeout(seekFlashTimeoutRef.current);
+    if (singleTapTimeoutRef.current !== null) window.clearTimeout(singleTapTimeoutRef.current);
   }, []);
 
-  const handleMouseMove = () => {
+  // Only a real mouse reveals the controls on movement; touch reveals them by tapping.
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
     setShowControls(true);
     armControlsTimer();
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    lastPointerTypeRef.current = e.pointerType;
+    // Any touch while the controls are up (e.g. on a HUD button) restarts the idle countdown.
+    if (e.pointerType !== "mouse" && showControls) armControlsTimer();
   };
 
   // Next / Previous episode handlers
@@ -790,6 +802,39 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
     }, 600);
   }, []);
 
+  // Mouse: a click toggles playback. Touch (YouTube-style): a tap shows/hides the controls,
+  // whose centre button toggles playback; a double tap on the left/right third seeks ∓10s and
+  // further quick taps keep adding. A side tap waits DOUBLE_TAP_MS before toggling the
+  // controls so a double tap does not also flip them.
+  const DOUBLE_TAP_MS = 300;
+  const handleVideoClick = (e: React.MouseEvent<HTMLVideoElement>) => {
+    if (lastPointerTypeRef.current === "mouse") {
+      togglePlay();
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const side: -1 | 0 | 1 = x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0;
+    const now = performance.now();
+    const prev = lastTapRef.current;
+    lastTapRef.current = { at: now, side };
+    if (singleTapTimeoutRef.current !== null) {
+      window.clearTimeout(singleTapTimeoutRef.current);
+      singleTapTimeoutRef.current = null;
+    }
+    if (side !== 0 && prev?.side === side && now - prev.at < DOUBLE_TAP_MS) {
+      seekBy(side * 10);
+      return;
+    }
+    const reveal = !showControls;
+    singleTapTimeoutRef.current = window.setTimeout(() => {
+      singleTapTimeoutRef.current = null;
+      setShowControls(reveal);
+      if (reveal) armControlsTimer();
+      else clearControlsTimer();
+    }, side === 0 ? 0 : DOUBLE_TAP_MS);
+  };
+
   // Keyboard Shortcuts Listener (Space, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, M, F, N, P)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -917,7 +962,8 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      onMouseMove={handleMouseMove}
+      onPointerMove={handlePointerMove}
+      onPointerDown={handlePointerDown}
       className="media-player fixed inset-0 z-50 flex items-center justify-center select-none overflow-hidden"
       role="region"
       aria-label={`${displayTitle}, episode ${episodeNumber} player`}
@@ -935,7 +981,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {/* Main Video Element */}
       <video
         ref={videoRef}
-        onClick={togglePlay}
+        onClick={handleVideoClick}
         playsInline
         className="media-player-video relative z-10 w-full h-full object-contain cursor-pointer"
       />
@@ -956,6 +1002,16 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
           </div>
         </div>
       )}
+
+      {/* Touch: centre play/pause that appears with the controls (hidden for mouse via CSS) */}
+      <button
+        type="button"
+        onClick={togglePlay}
+        className={`media-center-toggle ${showControls ? "is-visible" : ""}`}
+        aria-label={playing ? "Pause" : "Play"}
+      >
+        {playing ? <Pause className="w-8 h-8 fill-current" /> : <Play className="w-8 h-8 fill-current ml-1" />}
+      </button>
 
       {/* Side seek ± flash; repeated presses accumulate the amount */}
       {seekFlash && (
