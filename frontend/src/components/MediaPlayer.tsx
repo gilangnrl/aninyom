@@ -52,8 +52,14 @@ function subtitleTrackAvailable(tracks: SubtitleTrack[], lang: string): boolean 
   return tracks.some((track) => track.lang === lang && Boolean(track.url));
 }
 
-function resolveSubtitlePreference(tracks: SubtitleTrack[]): string {
+// "en-ai" was merged into "en" (source with AI fallback); migrate saved preferences.
+function readSubtitlePreference(): string | null {
   const saved = readLocal(SUBTITLE_PREF_KEY);
+  return saved === "en-ai" ? "en" : saved;
+}
+
+function resolveSubtitlePreference(tracks: SubtitleTrack[]): string {
+  const saved = readSubtitlePreference();
   if (saved === "off") return "off";
   if (saved && subtitleTrackAvailable(tracks, saved)) return saved;
 
@@ -244,7 +250,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   const [currentQuality, setCurrentQuality] = useState<number>(-1); // -1 = Auto
   const [subTracks, setSubTracks] = useState<SubtitleTrack[]>([]);
   const [selectedSub, setSelectedSub] = useState<string>(
-    () => readLocal(SUBTITLE_PREF_KEY) || "dual"
+    () => readSubtitlePreference() || "dual"
   );
   const [activeCues, setActiveCues] = useState<ParsedCue[]>([]);
   const [currentActiveCue, setCurrentActiveCue] = useState<ParsedCue | null>(null);
@@ -438,7 +444,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
 
     const track = subTracks.find((t) => t.lang === selectedSub && t.url);
     if (!track) {
-      const missingLanguage = selectedSub === "en" ? "English" : selectedSub === "en-ai" ? "AI English" : "Selected";
+      const missingLanguage = selectedSub === "en" ? "English" : "Selected";
       setSubtitleError(`${missingLanguage} subtitles are not available for this episode.`);
       return () => controller.abort();
     }
@@ -950,7 +956,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       ? ""
       : selectedSub === "id"
       ? currentActiveCue.idText ?? currentActiveCue.text
-      : selectedSub === "en" || selectedSub === "en-ai"
+      : selectedSub === "en"
       ? currentActiveCue.enText ?? currentActiveCue.text
       : currentActiveCue.text;
 
@@ -1392,23 +1398,11 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
                     className="media-menu-option flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold"
                     aria-pressed={selectedSub === "en"}
                     disabled={!hasSubtitleTrack("en")}
-                    title={!hasSubtitleTrack("en") ? "No English source subtitle track was provided for this episode" : undefined}
+                    title={!hasSubtitleTrack("en") ? "English subtitles are not available for this episode" : undefined}
                   >
-                    <span>English (Source)</span>
+                    <span>{t.playerEngSub}</span>
                     {hasSubtitleTrack("en")
                       ? selectedSub === "en" && <Check className="media-menu-check w-4 h-4" />
-                      : <span className="media-track-unavailable">Unavailable</span>}
-                  </button>
-                  <button
-                    onClick={() => selectSubtitle("en-ai")}
-                    className="media-menu-option flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold"
-                    aria-pressed={selectedSub === "en-ai"}
-                    disabled={!hasSubtitleTrack("en-ai")}
-                    title={!hasSubtitleTrack("en-ai") ? "AI English requires an Indonesian subtitle source" : undefined}
-                  >
-                    <span>English (AI)</span>
-                    {hasSubtitleTrack("en-ai")
-                      ? selectedSub === "en-ai" && <Check className="media-menu-check w-4 h-4" />
                       : <span className="media-track-unavailable">Unavailable</span>}
                   </button>
                   <button

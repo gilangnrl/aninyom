@@ -139,15 +139,19 @@ def _build_subtitle_tracks(
 
     dual_src = en_track_url or id_track_url
     dual_sub_url = _subtitle_url(episode_id, "dual_id_en", dual_src, referer) if dual_src else ""
-    en_sub_url = _subtitle_url(episode_id, "en", en_track_url, referer) if en_track_url else ""
-    en_ai_sub_url = (
-        _subtitle_url(episode_id, "en_ai", id_track_url, referer) if id_track_url else ""
-    )
+    # One English track: the provider's English source when present, otherwise an AI
+    # translation of the Indonesian source.
+    if en_track_url:
+        en_sub_url = _subtitle_url(episode_id, "en", en_track_url, referer)
+    elif id_track_url:
+        en_sub_url = _subtitle_url(episode_id, "en_ai", id_track_url, referer)
+    else:
+        en_sub_url = ""
 
     formatted: List[Dict[str, object]] = [
         {
             "lang": "id",
-            "label": "Indonesian (Native)" if id_track_url else "Indonesian (AI Fansub)",
+            "label": "Indonesian",
             "url": id_sub_url,
             "default": True,
         },
@@ -159,14 +163,8 @@ def _build_subtitle_tracks(
         },
         {
             "lang": "en",
-            "label": "English (Source)",
+            "label": "English",
             "url": en_sub_url,
-            "default": False,
-        },
-        {
-            "lang": "en-ai",
-            "label": "English (AI translation)",
-            "url": en_ai_sub_url,
             "default": False,
         },
     ]
