@@ -85,75 +85,77 @@ export const Navbar: React.FC<NavbarProps> = ({
   );
 
   return (
-    <header className="site-header">
-      <div className="site-header-inner">
-        <button
-          type="button"
-          onClick={() => setActiveTab("home")}
-          className="brand-button"
-          aria-label="Aninyom home"
-        >
-          <BrandMark />
-          <BrandWordmark />
-        </button>
-
-        <nav className="primary-nav" aria-label="Main navigation">
-          {navItems.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className="nav-link"
-              aria-current={activeTab === id ? "page" : undefined}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="header-tools">
-          {renderSearch("desktop-search", "desktop-anime-search")}
+    <>
+      <header className="site-header">
+        <div className="site-header-inner">
           <button
             type="button"
-            onClick={() => setShowSearchInput((shown) => !shown)}
-            className="header-icon-button search-toggle"
-            aria-label={showSearchInput ? "Close search" : "Search anime"}
-            aria-expanded={showSearchInput}
+            onClick={() => setActiveTab("home")}
+            className="brand-button"
+            aria-label="Aninyom home"
           >
-            {showSearchInput ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+            <BrandMark />
+            <BrandWordmark />
           </button>
-          {showSearchInput && renderSearch("mobile-search", "mobile-anime-search")}
 
-          <div className="language-switch" aria-label="Language">
-            <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"}>
-              EN
+          <nav className="primary-nav" aria-label="Main navigation">
+            {navItems.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className="nav-link"
+                aria-current={activeTab === id ? "page" : undefined}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="header-tools">
+            {renderSearch("desktop-search", "desktop-anime-search")}
+            <button
+              type="button"
+              onClick={() => setShowSearchInput((shown) => !shown)}
+              className="header-icon-button search-toggle"
+              aria-label={showSearchInput ? "Close search" : "Search anime"}
+              aria-expanded={showSearchInput}
+            >
+              {showSearchInput ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
             </button>
-            <button type="button" onClick={() => setLang("id")} aria-pressed={lang === "id"}>
-              ID
+            {showSearchInput && renderSearch("mobile-search", "mobile-anime-search")}
+
+            <div className="language-switch" aria-label="Language">
+              <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"}>
+                EN
+              </button>
+              <button type="button" onClick={() => setLang("id")} aria-pressed={lang === "id"}>
+                ID
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className="header-tool-button"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className="header-tool-button"
+              aria-label="Account and sync"
+              title="Account and sync"
+            >
+              <UserRound className="h-4 w-4" />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="header-tool-button"
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("settings")}
-            className="header-tool-button"
-            aria-label="Account and sync"
-            title="Account and sync"
-          >
-            <UserRound className="h-4 w-4" />
-          </button>
         </div>
-      </div>
+      </header>
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {navItems
@@ -171,6 +173,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           ))}
       </nav>
-    </header>
+    </>
   );
 };
