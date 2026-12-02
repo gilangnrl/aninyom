@@ -1046,6 +1046,18 @@ textarea::placeholder {
   background: linear-gradient(0deg, rgb(10 9 8 / 96%), rgb(10 9 8 / 78%) 44%, transparent);
 }
 
+/* The gradient overlays pass clicks through to the video (play/pause); only real controls,
+   and only while visible, take pointer input. */
+.media-player-header,
+.media-player-hud {
+  pointer-events: none;
+}
+
+.media-player-header.is-visible :is(button, input, .media-menu),
+.media-player-hud.is-visible :is(button, input, .media-menu) {
+  pointer-events: auto;
+}
+
 .media-scrubber-row {
   gap: 14px;
 }
@@ -1342,23 +1354,31 @@ textarea::placeholder {
   box-shadow: 0 10px 32px rgb(0 0 0 / 34%);
 }
 
-.media-subtitle-box {
-  padding: 10px 16px;
-  color: #fffaf4;
-  background: rgb(12 11 10 / 86%);
-  border: 1px solid rgb(255 250 244 / 18%);
-  border-radius: 10px;
-  box-shadow: 0 10px 32px rgb(0 0 0 / 34%);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+/* Captions sit near the bottom of the letterboxed 16:9 frame (height min(100%, 56.25vw)),
+   and lift above the HUD only while the controls are visible. */
+.media-subtitles {
+  bottom: calc((100% - min(100%, 56.25vw)) / 2 + min(100%, 56.25vw) * .06);
+  transition: bottom 200ms ease;
 }
 
-.media-subtitle-id {
-  color: #ff9879;
+.media-subtitles.is-lifted {
+  bottom: max(calc((100% - min(100%, 56.25vw)) / 2 + min(100%, 56.25vw) * .06), 130px);
+}
+
+/* Netflix-style captions: no box, white text with a soft outline, sized to the video height
+   (the 16:9 frame is min(100vh, 56.25vw) tall inside the fullscreen player). */
+.media-subtitle-box {
+  color: #fff;
+  font-size: clamp(14px, calc(min(100vh, 56.25vw) * 0.045), 44px);
+  font-weight: 600;
+  line-height: 1.25;
+  text-shadow: 0 0 2px #000, 0 0 4px #000, 1px 1px 3px rgb(0 0 0 / 90%);
 }
 
 .media-subtitle-en {
-  color: #fffaf4;
+  color: #e6e1db;
+  font-size: .8em;
+  font-weight: 500;
 }
 
 .media-next-card {
@@ -1824,20 +1844,11 @@ textarea::placeholder {
 
   .media-subtitles {
     right: 12px;
-    bottom: 158px;
     left: 12px;
   }
 
-  .media-subtitle-box {
-    padding: 8px 11px;
-  }
-
-  .media-subtitle-id {
-    font-size: 17px;
-  }
-
-  .media-subtitle-en {
-    font-size: 12px;
+  .media-subtitles.is-lifted {
+    bottom: max(calc((100% - min(100%, 56.25vw)) / 2 + min(100%, 56.25vw) * .06), 158px);
   }
 
   .media-next-card {

@@ -984,22 +984,20 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
 
       {/* Custom High-Fidelity Subtitle Overlay */}
       {selectedSub !== "off" && (showDualSubtitle || activeSubtitleText) && (
-        <div className="media-subtitles absolute bottom-20 md:bottom-24 left-6 right-6 z-20 flex flex-col items-center justify-center text-center sub-overlay pointer-events-none">
+        <div
+          className={`media-subtitles absolute left-6 right-6 z-20 flex flex-col items-center justify-center text-center sub-overlay pointer-events-none ${
+            showControls ? "is-lifted" : ""
+          }`}
+        >
           {showDualSubtitle ? (
-            // Dual-Subtitle Mode: Top Indonesian in Amber/Gold, Bottom English in Crisp White
-            <div className="media-subtitle-box inline-flex flex-col items-center max-w-4xl space-y-1">
-              <div className="media-subtitle-id text-base sm:text-lg md:text-2xl font-extrabold leading-snug drop-shadow-md">
-                {currentActiveCue?.idText}
-              </div>
-              <div className="media-subtitle-en text-xs sm:text-sm md:text-base font-medium leading-snug drop-shadow-sm">
-                {currentActiveCue?.enText}
-              </div>
+            // Dual-Subtitle Mode: Indonesian line on top, smaller English line below
+            <div className="media-subtitle-box inline-flex flex-col items-center max-w-4xl">
+              <div className="media-subtitle-id">{currentActiveCue?.idText}</div>
+              <div className="media-subtitle-en">{currentActiveCue?.enText}</div>
             </div>
           ) : (
             // Single Track Mode
-            <div className="media-subtitle-box inline-block max-w-4xl text-sm sm:text-base md:text-xl font-bold text-white">
-              {activeSubtitleText}
-            </div>
+            <div className="media-subtitle-box inline-block max-w-4xl">{activeSubtitleText}</div>
           )}
         </div>
       )}
@@ -1109,7 +1107,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {/* Top Header Overlay */}
       <div
         className={`media-player-header absolute top-0 left-0 right-0 z-30 p-4 md:p-6 flex items-center justify-between transition-opacity duration-300 ${
-          showControls ? "opacity-100" : "opacity-0 pointer-events-none"
+          showControls ? "is-visible" : "opacity-0"
         }`}
       >
         <div className="media-player-heading flex items-center gap-3">
@@ -1159,7 +1157,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {/* Bottom Controls HUD */}
       <div
         className={`media-player-hud absolute bottom-0 left-0 right-0 z-30 p-4 md:p-6 transition-opacity duration-300 flex flex-col gap-2 ${
-          showControls ? "opacity-100" : "opacity-0 pointer-events-none"
+          showControls ? "is-visible" : "opacity-0"
         }`}
       >
         {/* Scrubber Progress Bar */}
