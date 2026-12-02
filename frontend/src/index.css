@@ -1415,6 +1415,13 @@ textarea::placeholder {
   text-shadow: 0 0 2px #000, 0 0 4px #000, 1px 1px 3px rgb(0 0 0 / 90%);
 }
 
+/* Desktop: smaller relative size, 3.2% of the frame, capped at 30px. */
+@media (min-width: 1024px) {
+  .media-subtitle-box {
+    font-size: clamp(16px, calc(min(100vh, 56.25vw) * 0.032), 30px);
+  }
+}
+
 .media-subtitle-en {
   color: #e6e1db;
   font-size: .8em;
