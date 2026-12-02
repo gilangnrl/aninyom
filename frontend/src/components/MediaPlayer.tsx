@@ -179,6 +179,14 @@ function parseVttCues(vttText: string): ParsedCue[] {
   return cues;
 }
 
+type WebkitDocument = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => void;
+};
+type WebkitElement = HTMLDivElement & { webkitRequestFullscreen?: () => void };
+type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+type LockableOrientation = ScreenOrientation & { lock?: (orientation: "landscape") => Promise<void> };
+
 export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   anime,
   episodeNumber,
@@ -462,6 +470,46 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
     setCurrentActiveCue(cue || null);
   }, [currentTime, activeCues]);
 
+  // Native iPhone fullscreen hides the custom subtitle overlay, so mirror the loaded
+  // cues into a native track that is shown only while the video is natively fullscreen.
+  const nativeTrackRef = useRef<TextTrack | null>(null);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || typeof VTTCue === "undefined") return;
+    nativeTrackRef.current ??= video.addTextTrack("subtitles", "Subtitles");
+    const track = nativeTrackRef.current;
+    for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue);
+    for (const c of activeCues) {
+      const text = c.idText || c.enText ? [c.idText, c.enText].filter(Boolean).join("\n") : c.text;
+      track.addCue(new VTTCue(c.start, c.end, text));
+    }
+  }, [activeCues]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const doc = document as WebkitDocument;
+    const syncElementFullscreen = () =>
+      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    const onNativeBegin = () => {
+      if (nativeTrackRef.current) nativeTrackRef.current.mode = "showing";
+      setIsFullscreen(true);
+    };
+    const onNativeEnd = () => {
+      if (nativeTrackRef.current) nativeTrackRef.current.mode = "hidden";
+      setIsFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", syncElementFullscreen);
+    document.addEventListener("webkitfullscreenchange", syncElementFullscreen);
+    video?.addEventListener("webkitbeginfullscreen", onNativeBegin);
+    video?.addEventListener("webkitendfullscreen", onNativeEnd);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncElementFullscreen);
+      document.removeEventListener("webkitfullscreenchange", syncElementFullscreen);
+      video?.removeEventListener("webkitbeginfullscreen", onNativeBegin);
+      video?.removeEventListener("webkitendfullscreen", onNativeEnd);
+    };
+  }, []);
+
   // 5. Video Event Listeners & Progress Persistence
   useEffect(() => {
     const video = videoRef.current;
@@ -640,13 +688,25 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
   }, []);
 
   const toggleFullscreen = useCallback(() => {
-    const container = containerRef.current;
+    const container = containerRef.current as WebkitElement | null;
     if (!container) return;
-    if (!document.fullscreenElement) {
-      container.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
-    } else {
-      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+    const doc = document as WebkitDocument;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      screen.orientation?.unlock?.();
+      const exit = doc.exitFullscreen ?? doc.webkitExitFullscreen;
+      Promise.resolve(exit?.call(doc)).catch(() => {});
+      return;
     }
+    const request = container.requestFullscreen ?? container.webkitRequestFullscreen;
+    if (request) {
+      // Phones stay upright in element fullscreen unless the orientation is locked.
+      Promise.resolve(request.call(container))
+        .then(() => (screen.orientation as LockableOrientation | undefined)?.lock?.("landscape"))
+        .catch(() => {});
+      return;
+    }
+    // iPhone Safari has no element fullscreen; only the <video> can go fullscreen natively.
+    (videoRef.current as WebkitVideo | null)?.webkitEnterFullscreen?.();
   }, []);
 
   const selectManifestAudio = useCallback((index: number) => {
@@ -993,7 +1053,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
       )}
 
       {/* Skip Intro & Skip Outro Floating Buttons */}
-      {isIntroActive && (
+      {isIntroActive && !showSubMenu && !showSettingsMenu && (
         <button
           onClick={() => {
             if (videoRef.current && streamData?.intro?.end) {
@@ -1007,7 +1067,7 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
         </button>
       )}
 
-      {isOutroActive && (
+      {isOutroActive && !showSubMenu && !showSettingsMenu && (
         <button
           onClick={() => {
             if (videoRef.current && streamData?.outro?.end) {

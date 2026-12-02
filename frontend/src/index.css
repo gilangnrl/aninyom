@@ -1756,10 +1756,15 @@ textarea::placeholder {
     font-size: 10px;
   }
 
+  /* One compact row in portrait; the ±10s buttons are dropped in favour of the scrubber. */
   .media-controls-row {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
-    gap: 8px 12px;
+    gap: 4px;
+  }
+
+  .media-seek-button {
+    display: none;
   }
 
   .media-control-group {
@@ -1767,7 +1772,7 @@ textarea::placeholder {
   }
 
   .media-left-controls {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     justify-content: flex-start;
   }
 
@@ -1806,9 +1811,15 @@ textarea::placeholder {
     height: 38px;
   }
 
+  /* Anchor menus to the right control group instead of each button so they stay on screen. */
+  .media-right-controls > .relative {
+    position: static;
+  }
+
   .media-menu {
-    right: -40px;
-    min-width: min(250px, calc(100vw - 24px));
+    right: 0;
+    width: min(256px, calc(100vw - 24px));
+    min-width: 0;
   }
 
   .media-subtitles {
